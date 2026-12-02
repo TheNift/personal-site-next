@@ -2,6 +2,7 @@ import colors from './colors';
 
 const english = {
 	ui: {
+		scrollHint: 'Try Scrolling!',
 		nav: [
 			{
 				text: 'Home',
@@ -270,6 +271,7 @@ const english = {
 
 const vietnamese = {
 	ui: {
+		scrollHint: 'Thử cuộn chuột!',
 		nav: [
 			{
 				text: 'Trang chủ',

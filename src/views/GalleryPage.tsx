@@ -75,7 +75,7 @@ export default function GalleryPage({
 
 	if (renderFullscreenOverlay) {
 		return (
-			<PageComponent className='bg-[rgba(0,0,0,0.92)] pointer-events-auto'>
+			<PageComponent className='bg-[rgba(0,0,0,0.92)] pointer-events-auto max-md:pb-[calc(3rem_+_100vh_-_100dvh)]'>
 				<GalleryView initialImages={initialImages} />
 			</PageComponent>
 		);

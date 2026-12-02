@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { motion, useSpring, useTransform } from 'motion/react';
+import { AnimatePresence, motion, useSpring, useTransform } from 'motion/react';
 import type { MotionValue } from 'motion/react';
 import {
 	useCallback,
@@ -16,7 +16,7 @@ import ScrambleText from '@components/ScrambleText';
 import { useBackground } from '@contexts/BackgroundContext';
 import { useUI } from '@/contexts/UIContext';
 import { useRouter } from 'next/navigation';
-import { Home, User, Briefcase, FolderOpen, Mail, Images, Gamepad } from 'lucide-react';
+import { ArrowDown, Home, User, Briefcase, FolderOpen, Mail, Images, Gamepad } from 'lucide-react';
 import type { LucideProps } from 'lucide-react';
 import type { ComponentType } from 'react';
 
@@ -48,6 +48,10 @@ const LOCK_IN_DELAY = 400;
 const MOBILE_SLOT_WIDTH = 145;
 const MOBILE_DRAG_THRESHOLD = 30;
 const TAP_SLOP = 8;
+
+// Survives NavUI re-mounts (e.g. after the game), so the hint stays dismissed
+// until the next full page load.
+let cachedHasScrolledNav = false;
 
 const HIGHLIGHT_TRANSITION = {
 	type: 'spring',
@@ -341,8 +345,11 @@ function DesktopWheelNav() {
 		currentIndex,
 	} = useWheelNav();
 
+	const { strings } = useLanguage();
+	const [hasScrolled, setHasScrolled] = useState(cachedHasScrolledNav);
 	const scrollAccum = useRef(0);
 	const containerRef = useRef<HTMLDivElement>(null);
+	const hintRef = useRef<HTMLDivElement>(null);
 
 	const handleWheel = useCallback(
 		(e: WheelEvent) => {
@@ -352,6 +359,8 @@ function DesktopWheelNav() {
 			if (Math.abs(scrollAccum.current) >= SCROLL_THRESHOLD) {
 				const direction = scrollAccum.current > 0 ? 1 : -1;
 				scrollAccum.current = 0;
+				cachedHasScrolledNav = true;
+				setHasScrolled(true);
 				scheduleLockIn(advance(direction));
 			} else {
 				scheduleLockIn(currentIndex());
@@ -361,50 +370,78 @@ function DesktopWheelNav() {
 	);
 
 	useEffect(() => {
-		const container = containerRef.current;
-		if (!container) return;
-		container.addEventListener('wheel', handleWheel, { passive: false });
-		return () => container.removeEventListener('wheel', handleWheel);
+		// The hint drives the nav too, so scrolling on top of it isn't swallowed.
+		const targets = [containerRef.current, hintRef.current];
+		targets.forEach((el) =>
+			el?.addEventListener('wheel', handleWheel, { passive: false }),
+		);
+		return () =>
+			targets.forEach((el) => el?.removeEventListener('wheel', handleWheel));
 	}, [handleWheel]);
 
 	if (itemCount === 0) return null;
 
 	return (
-		<div
-			ref={containerRef}
-			className='wheel-nav-container hidden md:block'
-			style={{
-				height: CONTAINER_HEIGHT,
-				minWidth: 200,
-			}}
-		>
-			<motion.div
-				className='wheel-nav-highlight'
-				variants={DESKTOP_HIGHLIGHT_VARIANTS}
-				animate={isInteracting ? 'interacting' : 'idle'}
-				transition={HIGHLIGHT_TRANSITION}
+		<>
+			<AnimatePresence>
+				{!hasScrolled && (
+					<motion.div
+						ref={hintRef}
+						className='absolute left-0 pl-4 pb-2 z-[999] hidden md:block text-yorha text-sm whitespace-nowrap pointer-events-auto cursor-default select-none'
+						style={{ bottom: `calc(50% + ${CONTAINER_HEIGHT / 2}px)` }}
+						initial={{ opacity: 0 }}
+						animate={{ opacity: 1 }}
+						exit={{ opacity: 0, y: -10 }}
+						transition={{ duration: 0.3 }}
+					>
+						<div className='flex items-center gap-2 animate-bounce motion-reduce:animate-none'>
+							<span>{strings.ui.scrollHint}</span>
+							<ArrowDown
+								size={16}
+								strokeWidth={1.5}
+								aria-hidden='true'
+								className='shrink-0'
+							/>
+						</div>
+					</motion.div>
+				)}
+			</AnimatePresence>
+			<div
+				ref={containerRef}
+				className='wheel-nav-container hidden md:block'
 				style={{
-					position: 'absolute',
-					left: 0,
-					right: 0,
-					top: CENTER_Y,
-					height: SLOT_HEIGHT,
-					pointerEvents: 'none',
+					height: CONTAINER_HEIGHT,
+					minWidth: 200,
 				}}
-			/>
-			{navItems.map((item, itemIndex) => (
-				<WheelNavItem
-					key={`wheel-${itemIndex}`}
-					itemIndex={itemIndex}
-					itemCount={itemCount}
-					item={item}
-					springPos={springPos}
-					isActive={itemIndex === actualCenter}
-					onSelect={selectItem}
-					axis='y'
+			>
+				<motion.div
+					className='wheel-nav-highlight'
+					variants={DESKTOP_HIGHLIGHT_VARIANTS}
+					animate={isInteracting ? 'interacting' : 'idle'}
+					transition={HIGHLIGHT_TRANSITION}
+					style={{
+						position: 'absolute',
+						left: 0,
+						right: 0,
+						top: CENTER_Y,
+						height: SLOT_HEIGHT,
+						pointerEvents: 'none',
+					}}
 				/>
-			))}
-		</div>
+				{navItems.map((item, itemIndex) => (
+					<WheelNavItem
+						key={`wheel-${itemIndex}`}
+						itemIndex={itemIndex}
+						itemCount={itemCount}
+						item={item}
+						springPos={springPos}
+						isActive={itemIndex === actualCenter}
+						onSelect={selectItem}
+						axis='y'
+					/>
+				))}
+			</div>
+		</>
 	);
 }
 
