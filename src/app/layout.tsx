@@ -1,9 +1,9 @@
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { Providers } from './providers';
 import LoadingHandler from '@/components/LoadingHandler';
 import PersonalSchema from '@/components/PersonalSchema';
-import { headers } from 'next/headers';
-import { checkIsPersonal } from '@/utils/host';
+import { getIsPersonalServer } from '@/app/host-server';
 import { english, vietnamese } from '@/data/strings';
 import {
 	englishAnonymous,
@@ -28,21 +28,63 @@ const jetbrainsMono = localFont({
 	preload: true,
 });
 
+export const viewport: Viewport = {
+	width: 'device-width',
+	initialScale: 1,
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+	const isPersonal = await getIsPersonalServer();
+	const source = isPersonal ? english : englishAnonymous;
+	const ogImageUrl = new URL(source.seo.ogImage, source.seo.url).toString();
+
+	return {
+		metadataBase: new URL(source.seo.url),
+		title: {
+			default: source.seo.title,
+			template: `%s | ${source.seo.siteName}`,
+		},
+		description: source.seo.description,
+		icons: {
+			icon: '/favicon.ico',
+		},
+		robots: isPersonal
+			? {
+					index: true,
+					follow: true,
+				}
+			: {
+					index: false,
+					follow: false,
+				},
+		openGraph: {
+			title: source.seo.title,
+			description: source.seo.description,
+			siteName: source.seo.siteName,
+			type: 'website',
+			locale: 'en_US',
+			url: source.seo.url,
+			images: [{ url: ogImageUrl }],
+		},
+		twitter: {
+			card: 'summary_large_image',
+			title: source.seo.title,
+			description: source.seo.description,
+			images: [ogImageUrl],
+		},
+	};
+}
+
 export default async function RootLayout({
 	children,
 }: {
 	children: React.ReactNode;
 }) {
-	const headersList = await headers();
-	const host = headersList.get('host') || '';
-	const isPersonal = checkIsPersonal(host);
-	const eng = isPersonal ? english : englishAnonymous;
-	const ogImageUrl = new URL(eng.seo.ogImage, eng.seo.url).toString();
+	const isPersonal = await getIsPersonalServer();
 
-	const stringsBundle: StringsBundle =
-		isPersonal ?
-			{ english: english as StringsType, vietnamese }
-		:	{
+	const stringsBundle: StringsBundle = isPersonal
+		? { english: english as StringsType, vietnamese }
+		: {
 				english: englishAnonymous as StringsType,
 				vietnamese: vietnameseAnonymous,
 			};
@@ -54,74 +96,6 @@ export default async function RootLayout({
 			suppressHydrationWarning
 		>
 			<head>
-				<meta charSet='utf-8' />
-				<meta
-					name='viewport'
-					content='width=device-width, initial-scale=1'
-				/>
-				<title>{eng.seo.title}</title>
-				<meta
-					name='description'
-					content={eng.seo.description}
-				/>
-				<link
-					rel='icon'
-					href='/favicon.ico'
-				/>
-				<meta
-					property='og:title'
-					content={eng.seo.title}
-				/>
-				<meta
-					property='og:description'
-					content={eng.seo.description}
-				/>
-				<meta
-					property='og:site_name'
-					content={eng.seo.title}
-				/>
-				<meta
-					property='og:type'
-					content='website'
-				/>
-				<meta
-					property='og:locale'
-					content='en_US'
-				/>
-				<meta
-					property='og:url'
-					content={eng.seo.url}
-				/>
-				<meta
-					property='og:image'
-					content={ogImageUrl}
-				/>
-				<meta
-					name='twitter:card'
-					content='summary_large_image'
-				/>
-				<meta
-					name='twitter:title'
-					content={eng.seo.title}
-				/>
-				<meta
-					name='twitter:description'
-					content={eng.seo.description}
-				/>
-				<meta
-					name='twitter:image'
-					content={ogImageUrl}
-				/>
-				<link
-					rel='alternate'
-					hrefLang='en-US'
-					href={eng.seo.url}
-				/>
-				<link
-					rel='alternate'
-					hrefLang='vi-VN'
-					href={eng.seo.url}
-				/>
 				<PersonalSchema isPersonal={isPersonal} />
 			</head>
 			<body suppressHydrationWarning>

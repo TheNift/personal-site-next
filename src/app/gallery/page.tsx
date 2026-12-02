@@ -1,23 +1,16 @@
-"use client";
-import { useState, useEffect } from 'react';
-import GalleryView from '@views/GalleryView';
-import PageComponent from '@components/Page';
+import type { Metadata } from 'next';
+import GalleryPage from '@views/GalleryPage';
+import { generateRouteMetadata } from '@/utils/seo';
+import { getServerGalleryImages } from '@/utils/galleryServer';
 
-export default function Page() {
-	const [isMobile, setIsMobile] = useState(false);
+export async function generateMetadata(): Promise<Metadata> {
+	return generateRouteMetadata({
+		pageKey: 'gallery',
+		pathname: '/gallery',
+	});
+}
 
-	useEffect(() => {
-		const checkMobile = () => setIsMobile(window.innerWidth < 768);
-		checkMobile();
-		window.addEventListener('resize', checkMobile);
-		return () => window.removeEventListener('resize', checkMobile);
-	}, []);
-
-	if (!isMobile) return null;
-
-	return (
-		<PageComponent className="bg-[rgba(0,0,0,0.92)] pointer-events-auto">
-			<GalleryView />
-		</PageComponent>
-	);
+export default async function Page() {
+	const initialImages = await getServerGalleryImages();
+	return <GalleryPage initialImages={initialImages} />;
 }

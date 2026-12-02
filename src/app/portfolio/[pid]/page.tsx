@@ -1,77 +1,57 @@
-'use client';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import ProjectDetail from '@views/ProjectDetail';
+import { getIsPersonalServer } from '@/app/host-server';
+import { english } from '@/data/strings';
+import { englishAnonymous } from '@/data/strings_anonymous';
+import { generateRouteMetadata } from '@/utils/seo';
 
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useState } from 'react';
-import { useLanguage } from '@/contexts/LanguageContext';
-import NotFound from '@views/404';
-import Page from '@/components/Page';
-import ScrambleText from '@/components/ScrambleText';
+interface ProjectPageProps {
+	params: Promise<{ pid: string }>;
+}
 
-function Project() {
-	const params = useParams();
-	const [pid] = useState(params?.pid as string);
-	const { strings } = useLanguage();
+interface ProjectEntry {
+	title: string;
+	slug: string;
+	description: string;
+	body: string;
+	image?: string;
+}
 
-	const projectData = Object.entries(strings.projects).find(
-		([, project]) => project.slug === pid,
-	);
+async function findProjectBySlug(pid: string): Promise<ProjectEntry | undefined> {
+	const isPersonal = await getIsPersonalServer();
+	const source = isPersonal ? english : englishAnonymous;
+	const projects = Object.values(source.projects) as ProjectEntry[];
+	return projects.find((project) => project.slug === pid);
+}
 
-	if (!projectData) {
-		return <NotFound />;
+export async function generateMetadata({
+	params,
+}: ProjectPageProps): Promise<Metadata> {
+	const { pid } = await params;
+	const project = await findProjectBySlug(pid);
+
+	if (!project) {
+		return generateRouteMetadata({
+			pathname: `/portfolio/${pid}`,
+			title: 'Project Not Found',
+			noIndex: true,
+		});
 	}
 
-	const [_, project] = projectData;
-
-	return (
-		<Page className='relative flex flex-col items-center justify-center p-4 pointer-events-auto'>
-			<div className='h-full z-5 flex flex-col items-center justify-start text-center aspect-[8.5/11] max-w-[96vw] p-4 pt-[100px] bg-yorha relative drop-shadow-lg overflow-y-scroll hidden-scrollbar shadow-[0_0_20px_rgba(0,0,0,0.9)]'>
-				<ReturnButton />
-				{project.image && (
-					<img
-						className='mb-4 w-[60%] aspect-3/2 object-contain'
-						src={`/images/projects/${project.image}`}
-						alt={project.title}
-					/>
-				)}
-				<h1 className='text-3xl font-bold'>
-					<ScrambleText scramble={10}>{project.title}</ScrambleText>
-				</h1>
-				<p className='mt-2'>
-					<ScrambleText
-						scramble={2}
-						speed={10}
-						step={10}
-						overdrive={true}
-					>
-						{project.description}
-					</ScrambleText>
-				</p>
-				<p className='mt-5'>
-					<ScrambleText
-						scramble={2}
-						speed={1}
-						step={10}
-						overdrive={true}
-					>
-						{project.body}
-					</ScrambleText>
-				</p>
-			</div>
-		</Page>
-	);
+	return generateRouteMetadata({
+		pathname: `/portfolio/${project.slug}`,
+		title: project.title,
+		description: `${project.description} ${project.body}`,
+		ogImage: project.image ? `/images/projects/${project.image}` : undefined,
+	});
 }
 
-function ReturnButton() {
-	const { strings } = useLanguage();
-	return (
-		<Link
-			href='/portfolio'
-			className='absolute top-4 right-4 btn border-yorha-dark border-l-yorha-dark/60 border-t-yorha-dark/60 border-b-3 border-r-4 border-1 hover:border-r-1 hover:border-b-1'
-		>
-			{strings.ui.projectReturnText}
-		</Link>
-	);
+export default async function Page({ params }: ProjectPageProps) {
+	const { pid } = await params;
+	const project = await findProjectBySlug(pid);
+	if (!project) {
+		notFound();
+	}
+	return <ProjectDetail pid={pid} />;
 }
-
-export default Project;

@@ -1,10 +1,11 @@
-"use client";
-import { useRef, useMemo, useEffect, useLayoutEffect } from 'react';
+'use client';
+
+import { useRef, useMemo, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import { usePathname } from 'next/navigation';
-import { Group, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { GundamWing } from './GundamWing';
+import { StatuePlaque } from './StatuePlaque';
 import type { ModelHandle } from '@types';
 import { useBackground } from '@contexts/BackgroundContext';
 
@@ -27,8 +28,7 @@ export function InteractiveGundamWing({
 }) {
 	const meshRef = useRef<ModelHandle>(null!);
 	const hoverRef = useRef(false);
-	const tooltipRef = useRef<HTMLDivElement>(null);
-	const tooltipVisibleRef = useRef(false);
+	const [isHovered, setIsHovered] = useState(false);
 	const { cameraPosition } = useBackground();
 	const pathname = usePathname();
 	const location = { pathname: pathname || '/' };
@@ -36,12 +36,21 @@ export function InteractiveGundamWing({
 		cameraPosition === 3 && location.pathname === '/portfolio';
 	const initialPos = useMemo(() => new Vector3(...position), [position]);
 	const targetPos = useMemo(() => new Vector3(), []);
-	const labelBaseOffset = 1.15;
-	const labelTargetPos = useMemo(() => new Vector3(), []);
-	const labelGroupRef = useRef<Group>(null);
 	const initialScale = useMemo(() => new Vector3(...scale), [scale]);
 	const targetScale = useMemo(() => new Vector3(), []);
 	const currentScale = useRef(new Vector3(...scale));
+
+	const plaquePosition: [number, number, number] = [
+		position[0] + 0.35,
+		position[1] - 0.51,
+		position[2],
+	];
+
+	const setHovered = useCallback((nextHovered: boolean) => {
+		hoverRef.current = nextHovered;
+		setIsHovered(nextHovered);
+		document.body.style.cursor = nextHovered ? 'pointer' : 'auto';
+	}, []);
 
 	useLayoutEffect(() => {
 		currentScale.current.copy(initialScale);
@@ -56,16 +65,6 @@ export function InteractiveGundamWing({
 		}
 	});
 
-	useLayoutEffect(() => {
-		if (labelGroupRef.current) {
-			labelGroupRef.current.position.set(
-				position[0],
-				position[1] + labelBaseOffset,
-				position[2]
-			);
-		}
-	}, [position]);
-
 	useFrame((_, delta) => {
 		if (meshRef.current) {
 			const hoverOffset = new Vector3(2, 0.5, -1);
@@ -74,7 +73,7 @@ export function InteractiveGundamWing({
 				.add(
 					hoverRef.current && canInteract
 						? hoverOffset
-						: new Vector3(0, 0, 0)
+						: new Vector3(0, 0, 0),
 				);
 
 			const step = 5 * delta;
@@ -86,26 +85,6 @@ export function InteractiveGundamWing({
 				targetScale.copy(initialScale).multiplyScalar(scaleMultiplier);
 				meshRef.current.mesh.scale.lerp(targetScale, step);
 				currentScale.current.copy(meshRef.current.mesh.scale);
-
-				if (labelGroupRef.current) {
-					labelTargetPos.set(
-						position[0],
-						position[1] + labelBaseOffset * scaleMultiplier,
-						position[2] + 0.2
-					);
-					labelGroupRef.current.position.lerp(labelTargetPos, step);
-				}
-			}
-
-			const shouldShowTooltip = hoverRef.current && canInteract;
-			if (
-				tooltipRef.current &&
-				tooltipVisibleRef.current !== shouldShowTooltip
-			) {
-				tooltipRef.current.style.opacity = shouldShowTooltip
-					? '1'
-					: '0';
-				tooltipVisibleRef.current = shouldShowTooltip;
 			}
 		}
 	});
@@ -113,10 +92,6 @@ export function InteractiveGundamWing({
 	useEffect(() => {
 		if (!canInteract) {
 			hoverRef.current = false;
-			if (tooltipRef.current) {
-				tooltipRef.current.style.opacity = '0';
-			}
-			tooltipVisibleRef.current = false;
 			document.body.style.cursor = 'auto';
 		}
 	}, [canInteract]);
@@ -139,39 +114,36 @@ export function InteractiveGundamWing({
 				onPointerOver={(e) => {
 					if (!canInteract) return;
 					e.stopPropagation();
-					hoverRef.current = true;
-					document.body.style.cursor = 'pointer';
+					setHovered(true);
 				}}
 				onPointerOut={() => {
 					if (!hoverRef.current) return;
-					hoverRef.current = false;
-					document.body.style.cursor = 'auto';
+					setHovered(false);
 				}}
 				onClick={(e) => {
 					if (!canInteract) return;
 					e.stopPropagation();
+					setHovered(false);
 					onNavigate(`/portfolio/${slug}`);
 				}}
 			>
 				<boxGeometry args={hitboxSize} />
 				<meshBasicMaterial
 					visible={false}
-					color="red"
+					color='red'
 					opacity={0.3}
 					transparent={true}
 				/>
 			</mesh>
-			<group ref={labelGroupRef}>
-				<Html>
-					<div
-						ref={tooltipRef}
-						className="pointer-events-none bg-black/80 text-white px-2 py-1 rounded text-sm whitespace-nowrap"
-						style={{ opacity: 0, transition: 'opacity 150ms ease' }}
-					>
-						{label}
-					</div>
-				</Html>
-			</group>
+			<StatuePlaque
+				position={plaquePosition}
+				label={label}
+				slug={slug}
+				isVisible={canInteract}
+				isHighlighted={canInteract && isHovered}
+				onHoverChange={setHovered}
+				onNavigate={onNavigate}
+			/>
 		</group>
 	);
 }

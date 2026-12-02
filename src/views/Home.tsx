@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import Page from '@components/Page';
 import ScrambleText from '@components/ScrambleText';
 import { useLanguage } from '@contexts/LanguageContext';
@@ -25,16 +26,22 @@ function Home() {
 					{strings.ui.siteDescription}
 				</ScrambleText>
 			</p>
-			<h2 className='sr-only'>Welcome to my portfolio site!</h2>
-			<p className='sr-only'>
-				This site is built with React, Tailwind, and ThreeJS with a main
-				focus on a background scene utilizing 3D models and a moving
-				camera based on the frontend UI&apos;s current state. If you&apos;re using
-				a screen reader, I apologize, this site will have some
-				inaccessable visuals. Check in later for a compatibility mode,
-				as well as a simplicity mode for clients with graphics
-				acceleration disabled!
-			</p>
+			<section
+				aria-label='Introduction'
+				className='sr-only'
+			>
+				<h2>{strings.ui.siteTitle} — {strings.ui.siteDescription}</h2>
+				<p>{strings.home.accessibleSummary}</p>
+				<nav aria-label='Primary sections'>
+					<ul>
+						{strings.ui.nav.map((item) => (
+							<li key={item.to}>
+								<Link href={item.to}>{item.text}</Link>
+							</li>
+						))}
+					</ul>
+				</nav>
+			</section>
 		</Page>
 	);
 }

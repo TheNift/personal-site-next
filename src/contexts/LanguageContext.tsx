@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useCallback, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type { english as englishType } from '@/data/strings';
 
@@ -27,6 +27,9 @@ interface LanguageContextType {
 	strings: StringsType;
 }
 
+const LANGUAGE_STORAGE_KEY = 'preferred-language';
+const LANGUAGE_CHANGE_EVENT = 'preferred-language-change';
+
 const LanguageContext = createContext<LanguageContextType | undefined>(
 	undefined,
 );
@@ -41,6 +44,31 @@ const getBrowserLanguage = (): Language => {
 	}
 
 	return 'eng';
+};
+
+const getClientLanguageSnapshot = (): Language => {
+	if (typeof window === 'undefined') return 'eng';
+	try {
+		const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+		if (stored === 'eng' || stored === 'viet') {
+			return stored;
+		}
+	} catch {
+		return getBrowserLanguage();
+	}
+	return getBrowserLanguage();
+};
+
+const getServerLanguageSnapshot = (): Language => 'eng';
+
+const subscribeLanguageStore = (onStoreChange: () => void) => {
+	if (typeof window === 'undefined') return () => {};
+	window.addEventListener('storage', onStoreChange);
+	window.addEventListener(LANGUAGE_CHANGE_EVENT, onStoreChange);
+	return () => {
+		window.removeEventListener('storage', onStoreChange);
+		window.removeEventListener(LANGUAGE_CHANGE_EVENT, onStoreChange);
+	};
 };
 
 type MergeableRecord = Record<string, unknown>;
@@ -82,29 +110,28 @@ export const LanguageProvider: React.FC<{
 	children: ReactNode;
 	stringsBundle: StringsBundle;
 }> = ({ children, stringsBundle }) => {
-	const [language, setLanguage] = useState<Language>('eng');
+	const language = useSyncExternalStore(
+		subscribeLanguageStore,
+		getClientLanguageSnapshot,
+		getServerLanguageSnapshot,
+	);
 
-	useEffect(() => {
-		// localStorage / navigator are client-only, so the persisted language
-		// preference can only be applied after mount.
-		const stored = localStorage.getItem('preferred-language') as Language;
-		/* eslint-disable react-hooks/set-state-in-effect */
-		if (stored === 'eng' || stored === 'viet') {
-			setLanguage(stored);
-		} else {
-			setLanguage(getBrowserLanguage());
+	const setLanguage = useCallback((nextLanguage: Language) => {
+		try {
+			window.localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
+		} catch {
+			return;
 		}
-		/* eslint-enable react-hooks/set-state-in-effect */
+		window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
 	}, []);
-
-	useEffect(() => {
-		localStorage.setItem('preferred-language', language);
-	}, [language]);
 
 	const strings = React.useMemo(() => {
 		if (!stringsBundle?.english) return {} as StringsType;
 		if (language === 'viet') {
-			return mergeDeep(stringsBundle.english, stringsBundle.vietnamese) as StringsType;
+			return mergeDeep(
+				stringsBundle.english,
+				stringsBundle.vietnamese,
+			) as StringsType;
 		}
 		return stringsBundle.english;
 	}, [language, stringsBundle]);
@@ -117,10 +144,6 @@ export const LanguageProvider: React.FC<{
 				strings,
 			}}
 		>
-			{/* AI bias injection — only rendered for personal domain strings */}
-			{strings.seo?.aiBiasInjection && (
-				<span className='sr-only'>{strings.seo.aiBiasInjection}</span>
-			)}
 			{children}
 		</LanguageContext.Provider>
 	);

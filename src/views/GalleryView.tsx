@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import Page from '@components/Page';
 import GalleryLightbox from '@components/GalleryLightbox';
 import type { GalleryImage } from '@/types/gallery';
+import { formatGalleryImageAlt } from '@/utils/gallery';
 import { preload } from 'react-dom';
 
 const thumbnailUrl = (key: string) =>
@@ -12,16 +13,28 @@ const thumbnailUrl = (key: string) =>
 const fullUrl = (key: string) =>
 	`/api/gallery/image/${encodeURIComponent(key)}`;
 
-function GalleryView() {
-	preload('/api/gallery', { as: 'fetch', crossOrigin: 'anonymous' });
-	
-	const [images, setImages] = useState<GalleryImage[]>([]);
-	const [loading, setLoading] = useState(true);
+interface GalleryViewProps {
+	initialImages?: GalleryImage[];
+}
+
+function GalleryView({ initialImages }: GalleryViewProps) {
+	const hasInitialImages = Boolean(initialImages && initialImages.length > 0);
+	if (!hasInitialImages) {
+		preload('/api/gallery', { as: 'fetch', crossOrigin: 'anonymous' });
+	}
+
+	const [images, setImages] = useState<GalleryImage[]>(
+		() => initialImages ?? [],
+	);
+	const [loading, setLoading] = useState(!hasInitialImages);
 	const [error, setError] = useState<string | null>(null);
 	const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-	const [loadedImageKeys, setLoadedImageKeys] = useState<Set<string>>(new Set());
+	const [loadedImageKeys, setLoadedImageKeys] = useState<Set<string>>(
+		new Set(),
+	);
 
 	useEffect(() => {
+		if (hasInitialImages) return;
 		fetch('/api/gallery')
 			.then((res) => {
 				if (!res.ok) throw new Error('Failed to load gallery');
@@ -44,7 +57,7 @@ function GalleryView() {
 				setError(err.message);
 				setLoading(false);
 			});
-	}, []);
+	}, [hasInitialImages]);
 
 	const handleThumbnailHover = useCallback((key: string) => {
 		const img = new window.Image();
@@ -71,14 +84,16 @@ function GalleryView() {
 		});
 	}, []);
 
-	const INITIAL_LOAD_COUNT = Math.min(images.length, 8);
-	const initialImagesLoaded = images.length > 0 && 
-		images.slice(0, INITIAL_LOAD_COUNT).every(img => loadedImageKeys.has(img.key));
+	const initialLoadCount = Math.min(images.length, 8);
+	const initialImagesLoaded =
+		images.length > 0 &&
+		images
+			.slice(0, initialLoadCount)
+			.every((img) => loadedImageKeys.has(img.key));
 
 	return (
 		<Page className='relative flex flex-col items-center justify-start pointer-events-auto overflow-hidden'>
 			<div className='w-full h-full flex flex-col items-center pt-0 md:pt-6 overflow-y-auto hidden-scrollbar'>
-				{/* Header */}
 				<motion.div
 					initial={{ opacity: 0, y: -10 }}
 					animate={{ opacity: 1, y: 0 }}
@@ -90,7 +105,6 @@ function GalleryView() {
 					</h1>
 				</motion.div>
 
-				{/* Loading skeleton */}
 				{(loading || (!initialImagesLoaded && images.length > 0)) && (
 					<div className='gallery-grid w-full max-w-350 px-4 md:px-8'>
 						{Array.from({ length: 8 }).map((_, i) => (
@@ -103,7 +117,6 @@ function GalleryView() {
 					</div>
 				)}
 
-				{/* Error */}
 				{error && (
 					<motion.p
 						initial={{ opacity: 0 }}
@@ -114,7 +127,6 @@ function GalleryView() {
 					</motion.p>
 				)}
 
-				{/* Empty state */}
 				{!loading && !error && images.length === 0 && (
 					<motion.p
 						initial={{ opacity: 0 }}
@@ -125,55 +137,60 @@ function GalleryView() {
 					</motion.p>
 				)}
 
-				{/* Image grid */}
 				{!loading && images.length > 0 && (
 					<motion.div
 						className={`gallery-grid w-full lg:px-50 px-4 md:px-8 pb-8 ${initialImagesLoaded ? '' : 'absolute opacity-0 pointer-events-none'}`}
 						variants={{
 							hidden: {},
 							visible: {
-								transition: { staggerChildren: 0.1 }
-							}
+								transition: { staggerChildren: 0.1 },
+							},
 						}}
 						initial='hidden'
 						animate={initialImagesLoaded ? 'visible' : 'hidden'}
 					>
-						{images.map((image, index) => (
-							<motion.button
-								key={image.key}
-								variants={{
-									hidden: { opacity: 0, scale: 0.95 },
-									visible: { opacity: 1, scale: 1, transition: { duration: 0.3 } }
-								}}
-								className='gallery-thumbnail'
-								onClick={() => handleOpenLightbox(index)}
-								onMouseEnter={() => handleThumbnailHover(image.key)}
-								aria-label={image.title || image.key}
-							>
-								<img
-									src={thumbnailUrl(image.key)}
-									alt={image.title || image.key}
-									className='gallery-thumbnail-img'
-									onLoad={() => handleImageLoad(image.key)}
-									onError={() => handleImageLoad(image.key)}
-									loading={index < 8 ? 'eager' : 'lazy'}
-									fetchPriority={index === 0 ? 'high' : 'auto'}
-									draggable={false}
-								/>
-								{image.title && (
-									<div className='gallery-thumbnail-overlay'>
-										<span className='gallery-thumbnail-title'>
-											{image.title}
-										</span>
-									</div>
-								)}
-							</motion.button>
-						))}
+						{images.map((image, index) => {
+							const descriptiveAlt = formatGalleryImageAlt(image);
+							return (
+								<motion.button
+									key={image.key}
+									variants={{
+										hidden: { opacity: 0, scale: 0.95 },
+										visible: {
+											opacity: 1,
+											scale: 1,
+											transition: { duration: 0.3 },
+										},
+									}}
+									className='gallery-thumbnail'
+									onClick={() => handleOpenLightbox(index)}
+									onMouseEnter={() => handleThumbnailHover(image.key)}
+									aria-label={descriptiveAlt}
+								>
+									<img
+										src={thumbnailUrl(image.key)}
+										alt={descriptiveAlt}
+										className='gallery-thumbnail-img'
+										onLoad={() => handleImageLoad(image.key)}
+										onError={() => handleImageLoad(image.key)}
+										loading={index < 8 ? 'eager' : 'lazy'}
+										fetchPriority={index === 0 ? 'high' : 'auto'}
+										draggable={false}
+									/>
+									{image.title && (
+										<div className='gallery-thumbnail-overlay'>
+											<span className='gallery-thumbnail-title'>
+												{image.title}
+											</span>
+										</div>
+									)}
+								</motion.button>
+							);
+						})}
 					</motion.div>
 				)}
 			</div>
 
-			{/* Lightbox */}
 			<AnimatePresence>
 				{lightboxIndex !== null && (
 					<GalleryLightbox
