@@ -28,6 +28,12 @@ export default defineConfig(({ command }) => ({
     },
   },
   environments: {
+    // Emit source maps for browser bundles (Lighthouse "Missing source maps for large first-party JavaScript").
+    client: {
+      build: {
+        sourcemap: true,
+      },
+    },
     rsc: {
       build: {
         rollupOptions: {
