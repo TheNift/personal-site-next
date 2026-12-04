@@ -92,6 +92,10 @@ const INITIAL_CANVAS_CAMERA = {
 	far: 1000,
 };
 
+const CANVAS_RESIZE_OPTIONS = {
+	offsetSize: true,
+} as const;
+
 function CameraController({
 	cameraConfigs,
 	activeIndex,
@@ -131,12 +135,16 @@ function CameraController({
 				currentLookAt.current.copy(targetLook);
 				camera.position.copy(targetPos);
 				camera.lookAt(targetLook);
+				if (activeIndex === 4) {
+					camera.rotation.z = 0.9 * Math.PI;
+				}
+				camera.updateMatrixWorld();
 				isInitialized.current = true;
 			} else {
 				setIsCameraMoving(true);
 			}
 		}
-	}, [cameraConfigs, activeIndex, camera, isMobile]);
+	}, [cameraConfigs, activeIndex, camera, isMobile, setIsCameraMoving]);
 
 	useFrame(() => {
 		const MOVEMENT_THRESHOLD = 0.005;
@@ -144,8 +152,6 @@ function CameraController({
 		currentPosition.current.lerp(targetPosition.current, 0.05);
 		currentLookAt.current.lerp(targetLookAt.current, 0.05);
 
-		// react-three-fiber drives the camera by mutating it every frame; useFrame
-		// runs outside React's render pass, so this is the intended pattern here.
 		camera.position.copy(currentPosition.current);
 		camera.lookAt(currentLookAt.current);
 		if (activeIndex === 4) {
@@ -167,10 +173,6 @@ function CameraController({
 			prevIsMoving.current = isMoving;
 			setIsCameraMoving(isMoving);
 		}
-
-		// Add rotation to the alr tracked camera position and lookat
-		// Make it optional, so if no rotation it doesn't do anything, but if it has one it lerps to that rotation
-		// Only used on Contact right now
 	});
 
 	return null;
@@ -199,7 +201,6 @@ const BackgroundScene = () => {
 	}, []);
 
 	const { cameraPosition, isAssetsLoading } = useBackground();
-	// Derived, not stored: avoids a redundant state + effect round-trip.
 	const isFullyLoaded = !isAssetsLoading && isSceneReady;
 	const { strings } = useLanguage();
 	const router = useRouter();
@@ -233,64 +234,45 @@ const BackgroundScene = () => {
 	const handleSceneReady = useCallback(() => setIsSceneReady(true), []);
 
 	useEffect(() => {
-		if (location.pathname === '/gallery') {
-			const triggerResize = () => {
-				window.dispatchEvent(new Event('resize'));
-			};
-			const timer1 = setTimeout(triggerResize, 100);
-			const timer2 = setTimeout(() => {
-				triggerResize();
-				setIsGalleryVisible(true);
-			}, 600);
+		if (location.pathname !== '/gallery') return;
+		const visibilityTimer = setTimeout(() => {
+			setIsGalleryVisible(true);
+		}, 600);
 
-			return () => {
-				clearTimeout(timer1);
-				clearTimeout(timer2);
-			};
-		} else {
-			// Syncing UI visibility to the current route, not deriving state.
-			// eslint-disable-next-line react-hooks/set-state-in-effect
+		return () => {
+			clearTimeout(visibilityTimer);
 			setIsGalleryVisible(false);
-		}
+		};
 	}, [location.pathname]);
 
-	// Each model's ModelHandle.location resolves to exactly its `position` prop
-	// (see BaseModel), so the look-at targets are derived statically here instead
-	// of reading model refs during render.
 	const cameraConfigs: CameraConfig[] = useMemo(
 		() => [
-			// Home - looking at desk area
 			{
 				position: new Vector3(0, 8, -5),
 				lookAt: new Vector3(1, 0, 6),
 				mobilePosition: new Vector3(-3, 6, -5),
 				mobileLookAt: new Vector3(-3.5, 2, 3.5),
 			},
-			// About - looking at motorcycle (position [8, 0, 3])
 			{
 				position: new Vector3(0, 5, 0.5),
 				lookAt: new Vector3(8, 4, 3),
 				mobilePosition: new Vector3(-5, 5, -1),
 				mobileLookAt: new Vector3(8, 6, 3),
 			},
-			// Experience - looking at monitor (position [-3.5, 2.85, 4.2])
 			{
 				position: new Vector3(0, 5, -1),
 				lookAt: new Vector3(-3.5, 2.85, 4.2),
 			},
-			// Portfolio - looking at shelf (position [-6, 5, 2.5])
 			{
 				position: new Vector3(-3, 6, 1.5),
 				lookAt: new Vector3(-6, 6, 2.5),
 				mobilePosition: new Vector3(-3, 6, 2),
 				mobileLookAt: new Vector3(-6, 6, 2.3),
 			},
-			// Contact - looking at phone (position [-1.1, 2.85, 3])
 			{
 				position: new Vector3(-1.1, 3.4, 3),
 				lookAt: new Vector3(-1.1, 2.85, 3),
 			},
-			// Gallery - zoomed into monitor
 			{
 				position: new Vector3(-3.48, 4.7, 2.5),
 				lookAt: new Vector3(-3.48, 4.35, 4.2),
@@ -325,6 +307,7 @@ const BackgroundScene = () => {
 			>
 				<Canvas
 					camera={INITIAL_CANVAS_CAMERA}
+					resize={CANVAS_RESIZE_OPTIONS}
 					style={{
 						width: '100%',
 						height: '100%',
@@ -354,15 +337,15 @@ const BackgroundScene = () => {
 					}}
 				>
 					<SceneReadyDetector onReady={handleSceneReady} />
+					<CameraController
+						cameraConfigs={cameraConfigs}
+						activeIndex={cameraPosition}
+					/>
 					<LightSource />
 
-					{/* About */}
 					<Motorcycle
 						position={[8, 0, 3]}
 						rotation={[0, -0.1 * Math.PI, -0.05 * Math.PI]}
-						// onFrame={(mesh) => {
-						// 	mesh.rotation.y += 0.001;
-						// }}
 						receiveShadow={true}
 						suspense={true}
 						{...aboutHotspot.handlers}
@@ -379,7 +362,6 @@ const BackgroundScene = () => {
 						{location.pathname === '/game' && <ArcadePlayPrompt />}
 					</ArcadeMachine>
 
-					{/* Portfolio */}
 					<Desk
 						position={[-3.5, 0, 3.5]}
 						scale={[3, 3, 3]}
@@ -398,27 +380,20 @@ const BackgroundScene = () => {
 						castShadow={true}
 						suspense={true}
 					>
-						{/* Screen Content and Hitbox */}
 						<group position={[6.25, 37.5, 0.5]}>
-							{/* 1. Yaw to face outward from the monitor */}
 							<group rotation={[0, 0.5 * Math.PI, 0]}>
-								{/* 2. Pitch to match the monitor's physical backward tilt */}
 								<group rotation={[-0.06 * Math.PI, 0, 0]}>
-									
-									{/* Hitbox */}
 									<mesh {...galleryHotspot.handlers}>
 										<boxGeometry args={[55, 35, 2.5]} />
 										<meshBasicMaterial visible={false} />
 									</mesh>
 
-									{/* Gallery Tooltip */}
 									<HomeHotspotTooltip
 										position={[0, 23.75, 0]}
 										label={navLabel('/gallery')}
 										isVisible={galleryHotspot.isHovered}
 									/>
 
-									{/* Screen Content */}
 									<SpinningMaxwell />
 									{location.pathname === '/gallery' && !isMobile && (
 										<Html
@@ -433,7 +408,7 @@ const BackgroundScene = () => {
 													pointerEvents: isGalleryVisible && cameraPosition === 5 ? 'auto' : 'none',
 												}}
 											>
-												<div 
+												<div
 													className='bg-site-bg overflow-hidden relative'
 													style={{ width: '1280px', height: '720px' }}
 												>
@@ -442,7 +417,6 @@ const BackgroundScene = () => {
 											</div>
 										</Html>
 									)}
-
 								</group>
 							</group>
 						</group>
@@ -546,10 +520,6 @@ const BackgroundScene = () => {
 						position={[-6, 6.7, 2.3]}
 						label={navLabel('/portfolio')}
 						isVisible={portfolioHotspot.isHovered}
-					/>
-					<CameraController
-						cameraConfigs={cameraConfigs}
-						activeIndex={cameraPosition}
 					/>
 					<ShaderLayer shader={bayer8x8Shader} />
 				</Canvas>

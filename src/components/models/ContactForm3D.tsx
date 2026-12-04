@@ -31,7 +31,7 @@ const FIREFOX_FIELD_STYLE: CSSProperties = {
 	caretColor: 'transparent',
 };
 
-function applyFirefoxHtmlWrapperStyles(root: HTMLDivElement | null): () => void { // unfortunately needs to be done to fix Firefox's repaint behavior on input focus
+function applyFirefoxHtmlWrapperStyles(root: HTMLDivElement | null): () => void {
 	if (!root) return () => {};
 
 	const inner = root.parentElement;
@@ -77,19 +77,12 @@ export function ContactForm3D() {
 	const htmlRootRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
-		const triggerResize = () => {
-			window.dispatchEvent(new Event('resize'));
-		};
-
-		const timer1 = setTimeout(triggerResize, 100);
-		const timer2 = setTimeout(() => {
-			triggerResize();
+		const visibilityTimer = setTimeout(() => {
 			setIsVisible(true);
 		}, 600);
 
 		return () => {
-			clearTimeout(timer1);
-			clearTimeout(timer2);
+			clearTimeout(visibilityTimer);
 		};
 	}, []);
 
