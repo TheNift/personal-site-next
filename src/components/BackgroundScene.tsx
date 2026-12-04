@@ -410,9 +410,13 @@ const BackgroundScene = () => {
 											>
 												<div
 													className='bg-site-bg overflow-hidden relative'
-													style={{ width: '1280px', height: '720px' }}
+													style={{
+														width: '1280px',
+														height: '720px',
+														transformStyle: 'flat',
+													}}
 												>
-													<GalleryView />
+													<GalleryView isProjectedIn3D />
 												</div>
 											</div>
 										</Html>

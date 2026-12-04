@@ -1,5 +1,3 @@
-/* ==================== Gallery ==================== */
-
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -14,6 +12,9 @@
 }
 
 .gallery-thumbnail {
+  display: block;
+  width: 100%;
+  padding: 0;
   position: relative;
   overflow: hidden;
   background: rgba(17, 16, 11, 0.6);
@@ -63,7 +64,6 @@
   letter-spacing: 0.05em;
 }
 
-/* Skeleton */
 .gallery-skeleton {
   aspect-ratio: 3 / 2;
   background: linear-gradient(
@@ -86,8 +86,6 @@
   }
 }
 
-/* ==================== Lightbox ==================== */
-
 .lightbox-backdrop {
   position: fixed;
   inset: 0;
@@ -109,7 +107,6 @@
   }
 }
 
-/* Close button */
 .lightbox-close {
   position: absolute;
   top: 20px;
@@ -142,7 +139,6 @@
   transform: scale(0.96);
 }
 
-/* Counter */
 .lightbox-counter {
   position: absolute;
   top: 24px;
@@ -162,7 +158,6 @@
   color: rgba(209, 205, 183, 0.25);
 }
 
-/* Nav arrows */
 .lightbox-nav {
   position: absolute;
   top: 50%;
@@ -231,8 +226,6 @@
   }
 }
 
-/* ==================== The Print (Frame) ==================== */
-
 .lightbox-frame {
   background: #f6f4ee;
   border: 1px solid rgba(214, 209, 194, 0.6);
@@ -271,7 +264,6 @@
   }
 }
 
-/* Date in print header (Top Right) */
 .lightbox-frame-header {
   width: 100%;
   display: flex;
@@ -290,7 +282,6 @@
   line-height: 1;
 }
 
-/* Image Container */
 .lightbox-image-container {
   position: relative;
   display: flex;
@@ -335,7 +326,6 @@
   opacity: 1;
 }
 
-/* Image loader / spinner */
 .lightbox-image-loader {
   position: absolute;
   inset: 0;
@@ -360,8 +350,6 @@
   }
 }
 
-/* ==================== Under-Image Metadata ==================== */
-
 .lightbox-meta {
   width: 100%;
   padding-top: 0;
@@ -385,7 +373,6 @@
   width: 100%;
 }
 
-/* Left tight column */
 .lightbox-meta-left {
   display: flex;
   flex-direction: column;
@@ -462,7 +449,6 @@
   line-height: 1;
 }
 
-/* Right: Resolution (Top of under-image section) */
 .lightbox-meta-right {
   display: flex;
   align-items: flex-start;
